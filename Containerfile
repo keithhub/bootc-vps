@@ -199,3 +199,18 @@ COPY sealed-credstore/targets/tan/. /usr/lib/credstore.sealed/
 RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host tan.wthrd.com
 
 RUN bootc container lint --fatal-warnings
+
+
+#
+# hickory
+#
+
+FROM headless AS hickory
+
+# COPY --chmod=600 network/elm-*.nmconnection /etc/NetworkManager/system-connections/
+
+# COPY sealed-credstore/targets/hickory/. /usr/lib/credstore.sealed/
+
+RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host hickory.wthrd.com
+
+RUN bootc container lint --fatal-warnings
