@@ -209,7 +209,7 @@ FROM headless AS hickory
 
 # COPY --chmod=600 network/elm-*.nmconnection /etc/NetworkManager/system-connections/
 
-# COPY sealed-credstore/targets/hickory/. /usr/lib/credstore.sealed/
+COPY sealed-credstore/targets/hickory/. /usr/lib/credstore.sealed/
 
 RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host hickory.wthrd.com
 
