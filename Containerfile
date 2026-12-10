@@ -73,6 +73,12 @@ RUN bootc container lint --fatal-warnings --no-truncate
 
 FROM base AS headless-no-clevis
 
+# Enable console blanking.
+
+COPY <<EOF /usr/lib/bootc/kargs.d/50-consoleblank.toml
+kargs = ["consoleblank=300"]
+EOF
+
 # Set up server-style networking
 
 RUN dnf install -y NetworkManager-config-server
