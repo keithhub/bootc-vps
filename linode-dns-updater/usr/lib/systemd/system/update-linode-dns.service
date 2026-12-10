@@ -1,5 +1,7 @@
 [Unit]
 Description=Update Linode DNS records with current IP
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=oneshot

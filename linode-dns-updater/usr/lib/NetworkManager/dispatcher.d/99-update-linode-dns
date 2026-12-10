@@ -11,7 +11,9 @@ case "$action" in
             exit 0
         fi
 
-        # Trigger DNS update with delay to allow network stabilization
+        # Trigger DNS update by restarting the timer: OnActiveSec re-arms
+        # to fire the service 30s later, letting IPv4/IPv6 settle and
+        # debouncing bursts of dispatcher events.
         systemctl try-restart update-linode-dns.timer
         ;;
 esac
