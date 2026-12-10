@@ -40,6 +40,9 @@ dnf clean all
 rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig /var/log/*
 EORUN
 
+# Fingerprint authentication is not used, and fprintd-pam is not installed.
+RUN authselect disable-feature with-fingerprint
+
 # Fix logging in with userdb users. The sed is written with an extra
 # capture because I couldn't get \& into the s///.
 
