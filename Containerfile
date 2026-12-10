@@ -102,16 +102,16 @@ RUN <<EORUN
 set -euxo pipefail
 
 dnf install -y NetworkManager-config-server
+
+# No NFS root or client mounts on headless hosts.
+dnf remove -y nfs-utils gssproxy
+
 dnf clean all
 rm -rf /var/{cache,lib}/dnf
 EORUN
 
 # Headless by default: no Bluetooth. Hosts that need it can re-enable it.
 RUN systemctl disable bluetooth.service
-
-# No NFS on these hosts: drop the client plumbing (gssproxy, rpc-statd-notify,
-# rpc_pipefs mount) that gets pulled in by preset.
-RUN systemctl disable gssproxy.service rpc-statd-notify.service nfs-client.target
 
 # Define common users
 
