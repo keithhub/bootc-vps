@@ -10,6 +10,9 @@ interface-name=eno1
 method=auto
 
 [ipv6]
+# Keyfiles without this default to eui64 (default-or-eui64 fallback), not
+# stable-privacy as one might expect; be explicit.
+addr-gen-mode=stable-privacy
 method=auto
 
 [proxy]
