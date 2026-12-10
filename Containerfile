@@ -259,7 +259,7 @@ EOF
 # Install hardware support.
 
 RUN <<EOF
-dnf install -y iwlwifi-mvm-firmware alsa-sof-firmware
+dnf install -y iwlwifi-mvm-firmware wireless-regdb alsa-sof-firmware
 kver=$(cd /usr/lib/modules && echo *)
 dracut -vf /usr/lib/modules/$kver/initramfs.img $kver
 EOF
