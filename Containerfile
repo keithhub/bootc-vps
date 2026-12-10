@@ -213,4 +213,21 @@ COPY sealed-credstore/targets/hickory/. /usr/lib/credstore.sealed/
 
 RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host hickory.wthrd.com
 
+# At least the Realtek ethernet gets trashed by suspend when the
+# kernel sets up ASPM; leave ASPM configured however the firmware set
+# it up.
+
+COPY <<EOF /usr/lib/bootc/kargs.d/50-fix-ethernet-resume.toml
+kargs = ["pcie_aspm=off"]
+EOF
+
+# Disable suspend on lid close when plugged in.
+
+COPY <<EOF /etc/systemd/logind.conf.d/lid-close.conf
+[Login]
+HandleLidSwitch=suspend
+HandleLidSwitchExternalPower=ignore
+HandleLidSwitchDocked=ignore
+EOF
+
 RUN bootc container lint --fatal-warnings
