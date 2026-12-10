@@ -303,7 +303,8 @@ rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig /var/log/*
 EORUN
 
 # Laptop hardware: keep Bluetooth enabled (disabled by default in headless).
-RUN systemctl enable bluetooth.service
+# Match the directory mode expected by bluetooth.service.
+RUN systemctl enable bluetooth.service && chmod 0555 /etc/bluetooth
 
 COPY --chmod=600 network/hickory-eno1.nmconnection /etc/NetworkManager/system-connections/
 
