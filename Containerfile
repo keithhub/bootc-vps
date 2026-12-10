@@ -306,6 +306,10 @@ EORUN
 # Match the directory mode expected by bluetooth.service.
 RUN systemctl enable bluetooth.service && chmod 0555 /etc/bluetooth
 
+# NVMe completion-queue interrupts are managed by the kernel. Excluding them
+# avoids a pair of warnings for every queue each time irqbalance starts.
+RUN echo 'IRQBALANCE_ARGS="--banmod=nvme"' >> /etc/sysconfig/irqbalance
+
 COPY --chmod=600 network/hickory-eno1.nmconnection /etc/NetworkManager/system-connections/
 
 COPY sealed-credstore/targets/hickory/. /usr/lib/credstore.sealed/
