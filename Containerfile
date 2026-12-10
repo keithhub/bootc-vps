@@ -139,6 +139,10 @@ RUN bootc container lint --fatal-warnings
 
 FROM headless AS aspen
 
+COPY <<EOF /etc/hostname
+aspen.wthrd.com
+EOF
+
 COPY --chmod=600 network/aspen-*.nmconnection /etc/NetworkManager/system-connections/
 
 COPY sealed-credstore/targets/aspen/. /usr/lib/credstore.sealed/
@@ -154,6 +158,10 @@ RUN bootc container lint --fatal-warnings
 
 FROM headless AS dogwood
 
+COPY <<EOF /etc/hostname
+dogwood.wthrd.com
+EOF
+
 COPY --chmod=600 network/dogwood-*.nmconnection /etc/NetworkManager/system-connections/
 
 COPY sealed-credstore/targets/dogwood/. /usr/lib/credstore.sealed/
@@ -168,6 +176,10 @@ RUN bootc container lint --fatal-warnings
 #
 
 FROM headless AS elm
+
+COPY <<EOF /etc/hostname
+elm.wthrd.com
+EOF
 
 COPY --chmod=600 network/elm-*.nmconnection /etc/NetworkManager/system-connections/
 
@@ -187,6 +199,10 @@ RUN bootc container lint --fatal-warnings
 
 FROM headless AS plum
 
+COPY <<EOF /etc/hostname
+plum.wthrd.com
+EOF
+
 COPY --chmod=600 network/plum-*.nmconnection /etc/NetworkManager/system-connections/
 
 COPY sealed-credstore/targets/plum/. /usr/lib/credstore.sealed/
@@ -202,6 +218,10 @@ RUN bootc container lint --fatal-warnings
 
 FROM headless AS tan
 
+COPY <<EOF /etc/hostname
+tan.wthrd.com
+EOF
+
 # COPY --chmod=600 network/elm-*.nmconnection /etc/NetworkManager/system-connections/
 
 COPY sealed-credstore/targets/tan/. /usr/lib/credstore.sealed/
@@ -216,6 +236,10 @@ RUN bootc container lint --fatal-warnings
 #
 
 FROM headless AS hickory
+
+COPY <<EOF /etc/hostname
+hickory.wthrd.com
+EOF
 
 # At least the Realtek ethernet gets trashed by suspend when the
 # kernel sets up ASPM; leave ASPM configured however the firmware set
