@@ -222,8 +222,6 @@ COPY <<EOF /etc/hostname
 tan.wthrd.com
 EOF
 
-# COPY --chmod=600 network/elm-*.nmconnection /etc/NetworkManager/system-connections/
-
 COPY sealed-credstore/targets/tan/. /usr/lib/credstore.sealed/
 
 RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host tan.wthrd.com
@@ -266,7 +264,7 @@ kver=$(cd /usr/lib/modules && echo *)
 dracut -vf /usr/lib/modules/$kver/initramfs.img $kver
 EOF
 
-# COPY --chmod=600 network/elm-*.nmconnection /etc/NetworkManager/system-connections/
+COPY --chmod=600 network/hickory-eno1.nmconnection /etc/NetworkManager/system-connections/
 
 COPY sealed-credstore/targets/hickory/. /usr/lib/credstore.sealed/
 

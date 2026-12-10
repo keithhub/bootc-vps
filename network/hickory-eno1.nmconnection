@@ -1,0 +1,15 @@
+[connection]
+id=hickory-eno1
+uuid=1bee778d-4561-4f55-a49f-d69585620aad
+type=ethernet
+interface-name=eno1
+
+[ethernet]
+
+[ipv4]
+method=auto
+
+[ipv6]
+method=auto
+
+[proxy]
