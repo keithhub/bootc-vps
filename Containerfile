@@ -57,10 +57,6 @@ COPY sealed-credstore/usr /usr
 COPY linode-dns-updater/usr /usr
 RUN systemctl enable update-linode-dns.timer
 
-# Set default target
-
-RUN systemctl set-default multi-user.target
-
 # DNS is managed by NetworkManager via systemd-resolved; without this the
 # resolver D-Bus activation fails at boot because the unit is not aliased.
 RUN systemctl enable systemd-resolved.service
@@ -276,7 +272,6 @@ EOF
 
 COPY <<EOF /etc/systemd/logind.conf.d/lid-close.conf
 [Login]
-HandleLidSwitch=suspend
 HandleLidSwitchExternalPower=ignore
 HandleLidSwitchDocked=ignore
 EOF
