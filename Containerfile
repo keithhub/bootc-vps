@@ -120,6 +120,7 @@ RUN dnf install -y httpd mod_md \
     && setsebool -P httpd_can_network_connect on \
     && mv /var/www /usr/share/www \
     && sed -i -e 's,/var/www,/usr/share/www,' /etc/httpd/conf/httpd.conf \
+    && echo 'OPTIONS=""' >> /etc/sysconfig/httpd \
     && dnf clean all \
     && rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig
 COPY httpd/usr/ /usr/
