@@ -7,7 +7,7 @@ FROM quay.io/almalinuxorg/almalinux-bootc:10.3@sha256:643f3286bb9e23fd83f9919314
 # Lifted from AlmaLinux atomic-desktop
 
 RUN <<EORUN
-set -xeuo pipefail
+set -euxo pipefail
 
 dnf install -y 'dnf-command(config-manager)' epel-release
 dnf config-manager --set-enabled crb
