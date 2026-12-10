@@ -156,7 +156,7 @@ kver=$(cd /usr/lib/modules && echo *)
 dracut -vf /usr/lib/modules/$kver/initramfs.img $kver
 
 dnf clean all
-rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig
+rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig /var/log/*
 EORUN
 COPY clevis/etc /etc
 
