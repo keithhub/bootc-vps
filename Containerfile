@@ -69,8 +69,12 @@ RUN systemctl enable podman-auto-update.timer
 # Relocate SELinux policy modules into /etc so they survive on an
 # immutable /usr (lifted from AlmaLinux atomic-desktop).
 
-RUN mv /var/lib/selinux/targeted/active/modules/* /etc/selinux/targeted/modules/ \
-    && find /var/lib/selinux -empty -delete
+RUN <<EORUN
+set -euxo pipefail
+
+mv /var/lib/selinux/targeted/active/modules/* /etc/selinux/targeted/modules/
+find /var/lib/selinux -empty -delete
+EORUN
 
 RUN bootc container lint --fatal-warnings --no-truncate
 
@@ -89,13 +93,13 @@ EOF
 
 # Set up server-style networking
 
-RUN <<EOF
+RUN <<EORUN
 set -euxo pipefail
 
 dnf install -y NetworkManager-config-server
 dnf clean all
 rm -rf /var/{cache,lib}/dnf
-EOF
+EORUN
 
 # Headless by default: no Bluetooth. Hosts that need it can re-enable it.
 RUN systemctl disable bluetooth.service
@@ -110,24 +114,29 @@ COPY headless-users/etc /etc
 
 # Install Apache with mod_md (for Let's Encrypt)
 
-RUN dnf install -y httpd mod_md \
-    && rm -r /run/httpd \
-    && systemctl enable httpd.service \
-    && setsebool -P httpd_can_network_connect on \
-    && mv /var/www /usr/share/www \
-    && sed -i -e 's,/var/www,/usr/share/www,' /etc/httpd/conf/httpd.conf \
-    && echo 'OPTIONS=""' >> /etc/sysconfig/httpd \
-    && dnf clean all \
-    && rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig
+RUN <<EORUN
+set -euxo pipefail
+
+dnf install -y httpd mod_md
+rm -r /run/httpd
+systemctl enable httpd.service
+setsebool -P httpd_can_network_connect on
+mv /var/www /usr/share/www
+sed -i -e 's,/var/www,/usr/share/www,' /etc/httpd/conf/httpd.conf
+echo 'OPTIONS=""' >> /etc/sysconfig/httpd
+
+dnf clean all
+rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig
+EORUN
 COPY httpd/usr/ /usr/
 COPY httpd/etc/ /etc/
-RUN <<EOF
+RUN <<EORUN
 set -euxo pipefail
 
 firewall-offline-cmd --add-service http --add-service https
 find /etc/firewalld -name '*.old' -delete
 rm -rf /var/log/*
-EOF
+EORUN
 
 RUN bootc container lint --fatal-warnings
 
@@ -136,7 +145,7 @@ FROM headless-no-clevis AS headless
 
 # Install and enable Clevis
 
-RUN <<EOF
+RUN <<EORUN
 set -euxo pipefail
 
 dnf install -y clevis-dracut clevis-luks clevis-systemd
@@ -148,7 +157,7 @@ dracut -vf /usr/lib/modules/$kver/initramfs.img $kver
 
 dnf clean all
 rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig
-EOF
+EORUN
 COPY clevis/etc /etc
 
 RUN bootc container lint --fatal-warnings
@@ -278,13 +287,13 @@ EOF
 
 # Install hardware support.
 
-RUN <<EOF
+RUN <<EORUN
 set -euxo pipefail
 
 dnf install -y iwlwifi-mvm-firmware wireless-regdb alsa-sof-firmware
 dnf clean all
 rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig /var/log/*
-EOF
+EORUN
 
 # Laptop hardware: keep Bluetooth enabled (disabled by default in headless).
 RUN systemctl enable bluetooth.service
