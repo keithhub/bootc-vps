@@ -5,7 +5,10 @@ Wants=network-online.target
 
 [Timer]
 OnActiveSec=30sec
-OnUnitActiveSec=24hr
+# Hourly backstop: SLAAC address changes (e.g. prefix renumbering) do not
+# emit any NetworkManager dispatcher event, so this timer is the only
+# thing that catches a changed address during uptime.
+OnUnitActiveSec=1hr
 
 [Install]
 WantedBy=timers.target
