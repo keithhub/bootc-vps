@@ -159,6 +159,9 @@ echo 'kargs = ["rd.neednet=1"]' >> /usr/lib/bootc/kargs.d/99-clevis-pin-tang.tom
 kver=$(cd /usr/lib/modules && echo *)
 dracut -vf /usr/lib/modules/$kver/initramfs.img $kver
 
+# dracut-initramfs-restore does not know bootc's canonical initramfs path.
+ln -s initramfs.img /usr/lib/modules/$kver/initrd
+
 dnf clean all
 rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig /var/log/*
 EORUN
