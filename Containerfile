@@ -88,6 +88,8 @@ RUN bootc container lint --fatal-warnings --no-truncate
 
 FROM base AS headless-no-clevis
 
+RUN systemctl set-default multi-user.target
+
 # Enable console blanking.
 
 COPY <<EOF /usr/lib/bootc/kargs.d/50-consoleblank.toml
