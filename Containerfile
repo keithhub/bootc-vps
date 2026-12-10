@@ -87,6 +87,9 @@ EOF
 
 RUN dnf install -y NetworkManager-config-server
 
+# Headless by default: no Bluetooth. Hosts that need it can re-enable it.
+RUN systemctl disable bluetooth.service
+
 # Define common users
 
 COPY headless-users/etc /etc
@@ -263,6 +266,9 @@ dnf install -y iwlwifi-mvm-firmware wireless-regdb alsa-sof-firmware
 kver=$(cd /usr/lib/modules && echo *)
 dracut -vf /usr/lib/modules/$kver/initramfs.img $kver
 EOF
+
+# Laptop hardware: keep Bluetooth enabled (disabled by default in headless).
+RUN systemctl enable bluetooth.service
 
 COPY --chmod=600 network/hickory-eno1.nmconnection /etc/NetworkManager/system-connections/
 
