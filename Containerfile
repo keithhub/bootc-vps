@@ -90,6 +90,10 @@ RUN dnf install -y NetworkManager-config-server
 # Headless by default: no Bluetooth. Hosts that need it can re-enable it.
 RUN systemctl disable bluetooth.service
 
+# No NFS on these hosts: drop the client plumbing (gssproxy, rpc-statd-notify,
+# rpc_pipefs mount) that gets pulled in by preset.
+RUN systemctl disable gssproxy.service rpc-statd-notify.service nfs-client.target
+
 # Define common users
 
 COPY headless-users/etc /etc
