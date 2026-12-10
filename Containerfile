@@ -50,6 +50,10 @@ RUN systemctl enable update-linode-dns.timer
 
 RUN systemctl set-default multi-user.target
 
+# DNS is managed by NetworkManager via systemd-resolved; without this the
+# resolver D-Bus activation fails at boot because the unit is not aliased.
+RUN systemctl enable systemd-resolved.service
+
 # Allow auto-updates
 
 RUN systemctl enable bootc-fetch-apply-updates.timer
