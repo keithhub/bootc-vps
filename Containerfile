@@ -15,11 +15,18 @@ dnf config-manager --set-enabled crb
 # EPEL ships it's own epel-release package, let's make sure we've got that one
 # We've got to do it this way because the package is named differently in x86_64_v2
 dnf upgrade -y $(dnf repoquery --installed --qf '%{name}' --whatprovides epel-release)
+
+# Cleanup must share a layer with the install, or the cache ships anyway.
+dnf clean all
+rm -rf /var/{cache,lib}/dnf
 EORUN
 
 # Install common packages
 
-RUN dnf install -y \
+RUN <<EORUN
+set -euxo pipefail
+
+dnf install -y \
     age \
     distrobox \
     firewalld \
@@ -28,6 +35,10 @@ RUN dnf install -y \
     vdo \
     wireguard-tools \
     ;
+
+dnf clean all
+rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig /var/log/*
+EORUN
 
 # Fix logging in with userdb users. The sed is written with an extra
 # capture because I couldn't get \& into the s///.
@@ -59,15 +70,12 @@ RUN systemctl enable systemd-resolved.service
 RUN systemctl enable bootc-fetch-apply-updates.timer
 RUN systemctl enable podman-auto-update.timer
 
-# Clean up
+# Relocate SELinux policy modules into /etc so they survive on an
+# immutable /usr (lifted from AlmaLinux atomic-desktop).
 
 RUN mv /var/lib/selinux/targeted/active/modules/* /etc/selinux/targeted/modules/ \
     && find /var/lib/selinux -empty -delete
 
-RUN dnf clean all \
-    && rm -rf /var/{cache,lib}/dnf \
-    && rm -rf /var/cache/ldconfig \
-    && rm -rf /var/log/*
 RUN bootc container lint --fatal-warnings --no-truncate
 
 
@@ -85,7 +93,13 @@ EOF
 
 # Set up server-style networking
 
-RUN dnf install -y NetworkManager-config-server
+RUN <<EOF
+set -euxo pipefail
+
+dnf install -y NetworkManager-config-server
+dnf clean all
+rm -rf /var/{cache,lib}/dnf
+EOF
 
 # Headless by default: no Bluetooth. Hosts that need it can re-enable it.
 RUN systemctl disable bluetooth.service
@@ -105,18 +119,19 @@ RUN dnf install -y httpd mod_md \
     && systemctl enable httpd.service \
     && setsebool -P httpd_can_network_connect on \
     && mv /var/www /usr/share/www \
-    && sed -i -e 's,/var/www,/usr/share/www,' /etc/httpd/conf/httpd.conf
+    && sed -i -e 's,/var/www,/usr/share/www,' /etc/httpd/conf/httpd.conf \
+    && dnf clean all \
+    && rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig
 COPY httpd/usr/ /usr/
 COPY httpd/etc/ /etc/
-RUN firewall-offline-cmd --add-service http --add-service https
+RUN <<EOF
+set -euxo pipefail
 
-# Clean up
+firewall-offline-cmd --add-service http --add-service https
+find /etc/firewalld -name '*.old' -delete
+rm -rf /var/log/*
+EOF
 
-RUN find /etc/firewalld -name '*.old' -delete
-RUN dnf clean all \
-    && rm -rf /var/{cache,lib}/dnf \
-    && rm -rf /var/cache/ldconfig \
-    && rm -rf /var/log/*
 RUN bootc container lint --fatal-warnings
 
 
@@ -124,19 +139,21 @@ FROM headless-no-clevis AS headless
 
 # Install and enable Clevis
 
-RUN dnf install -y clevis-dracut clevis-luks clevis-systemd \
-    && mkdir -p /usr/lib/bootc/kargs.d \
-    && echo 'kargs = ["rd.neednet=1"]' >> /usr/lib/bootc/kargs.d/99-clevis-pin-tang.toml \
-    && kver=$(cd /usr/lib/modules && echo *) \
-    && dracut -vf /usr/lib/modules/$kver/initramfs.img $kver
+RUN <<EOF
+set -euxo pipefail
+
+dnf install -y clevis-dracut clevis-luks clevis-systemd
+
+mkdir -p /usr/lib/bootc/kargs.d
+echo 'kargs = ["rd.neednet=1"]' >> /usr/lib/bootc/kargs.d/99-clevis-pin-tang.toml
+kver=$(cd /usr/lib/modules && echo *)
+dracut -vf /usr/lib/modules/$kver/initramfs.img $kver
+
+dnf clean all
+rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig
+EOF
 COPY clevis/etc /etc
 
-# Clean up
-
-RUN dnf clean all \
-    && rm -rf /var/{cache,lib}/dnf \
-    && rm -rf /var/cache/ldconfig \
-    && rm -rf /var/log/*
 RUN bootc container lint --fatal-warnings
 
 
@@ -265,7 +282,13 @@ EOF
 
 # Install hardware support.
 
-RUN dnf install -y iwlwifi-mvm-firmware wireless-regdb alsa-sof-firmware
+RUN <<EOF
+set -euxo pipefail
+
+dnf install -y iwlwifi-mvm-firmware wireless-regdb alsa-sof-firmware
+dnf clean all
+rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig /var/log/*
+EOF
 
 # Laptop hardware: keep Bluetooth enabled (disabled by default in headless).
 RUN systemctl enable bluetooth.service
@@ -276,8 +299,4 @@ COPY sealed-credstore/targets/hickory/. /usr/lib/credstore.sealed/
 
 RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host hickory.wthrd.com
 
-RUN dnf clean all \
-    && rm -rf /var/{cache,lib}/dnf \
-    && rm -rf /var/cache/ldconfig \
-    && rm -rf /var/log/*
 RUN bootc container lint --fatal-warnings
