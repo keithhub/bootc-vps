@@ -265,11 +265,7 @@ EOF
 
 # Install hardware support.
 
-RUN <<EOF
-dnf install -y iwlwifi-mvm-firmware wireless-regdb alsa-sof-firmware
-kver=$(cd /usr/lib/modules && echo *)
-dracut -vf /usr/lib/modules/$kver/initramfs.img $kver
-EOF
+RUN dnf install -y iwlwifi-mvm-firmware wireless-regdb alsa-sof-firmware
 
 # Laptop hardware: keep Bluetooth enabled (disabled by default in headless).
 RUN systemctl enable bluetooth.service
