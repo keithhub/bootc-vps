@@ -213,12 +213,6 @@ RUN bootc container lint --fatal-warnings
 
 FROM headless AS hickory
 
-# COPY --chmod=600 network/elm-*.nmconnection /etc/NetworkManager/system-connections/
-
-COPY sealed-credstore/targets/hickory/. /usr/lib/credstore.sealed/
-
-RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host hickory.wthrd.com
-
 # At least the Realtek ethernet gets trashed by suspend when the
 # kernel sets up ASPM; leave ASPM configured however the firmware set
 # it up.
@@ -236,4 +230,22 @@ HandleLidSwitchExternalPower=ignore
 HandleLidSwitchDocked=ignore
 EOF
 
+# Install hardware support.
+
+RUN <<EOF
+dnf install -y iwlwifi-mvm-firmware alsa-sof-firmware
+kver=$(cd /usr/lib/modules && echo *)
+dracut -vf /usr/lib/modules/$kver/initramfs.img $kver
+EOF
+
+# COPY --chmod=600 network/elm-*.nmconnection /etc/NetworkManager/system-connections/
+
+COPY sealed-credstore/targets/hickory/. /usr/lib/credstore.sealed/
+
+RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host hickory.wthrd.com
+
+RUN dnf clean all \
+    && rm -rf /var/{cache,lib}/dnf \
+    && rm -rf /var/cache/ldconfig \
+    && rm -rf /var/log/*
 RUN bootc container lint --fatal-warnings
