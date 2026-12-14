@@ -30,6 +30,7 @@ dnf install -y \
     age \
     distrobox \
     firewalld \
+    git-core \
     tmux \
     rsync \
     vdo \
