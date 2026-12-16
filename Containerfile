@@ -2,7 +2,7 @@
 # Base
 #
 
-FROM quay.io/almalinuxorg/almalinux-bootc:10.3@sha256:e4ebc5672431d4c1d4df455155331c4c90c28ff5d8397c90cdbc422f7ea7631c AS base
+FROM quay.io/almalinuxorg/almalinux-bootc:10.3@sha256:d89312ce44128423c0bb982525b1eb863a150cf4a3d0fefd579f95483a28a379 AS base
 
 # Lifted from AlmaLinux atomic-desktop
 
