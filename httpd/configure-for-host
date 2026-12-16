@@ -9,5 +9,9 @@ sed -E -i \
     -e 's/^#?ServerName .*$/ServerName '"${HOST}"':80/' \
     /etc/httpd/conf/httpd.conf
 
+sed -E -i \
+    -e '/^(SSLHonorCipherOrder|SSLCipherSuite) /s/^/#/' \
+    /etc/httpd/conf.d/ssl.conf
+
 mkdir -p /etc/httpd/vhosts.d
 echo "Use BasicMDomain ${HOST}" >/etc/httpd/vhosts.d/"${HOST}".conf
