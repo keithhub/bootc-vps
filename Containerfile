@@ -3,30 +3,31 @@
 #
 
 FROM quay.io/almalinuxorg/almalinux-bootc:10.3@sha256:1006130a05d9cee08e07d25bebeacdd708d1f94281f09f7a1211436fe520cfcf AS base
+ARG TARGETARCH
+ARG TARGETVARIANT
 
 # Lifted from AlmaLinux atomic-desktop
 
-RUN <<EORUN
+RUN --mount=type=cache,id=dnf-alma10-$TARGETARCH$TARGETVARIANT,target=/var/cache/dnf,sharing=locked <<EORUN
 set -euxo pipefail
 
-dnf install -y 'dnf-command(config-manager)' epel-release
+dnf --setopt=keepcache=True install -y 'dnf-command(config-manager)' epel-release
 dnf config-manager --set-enabled crb
 
 # EPEL ships it's own epel-release package, let's make sure we've got that one
 # We've got to do it this way because the package is named differently in x86_64_v2
-dnf upgrade -y $(dnf repoquery --installed --qf '%{name}' --whatprovides epel-release)
+dnf --setopt=keepcache=True upgrade -y $(dnf repoquery --installed --qf '%{name}' --whatprovides epel-release)
 
-# Cleanup must share a layer with the install, or the cache ships anyway.
-dnf clean all
-rm -rf /var/{cache,lib}/dnf
+# RPM cache is a build-only mount; only dnf state stays in the layer.
+rm -rf /var/lib/dnf
 EORUN
 
 # Install common packages
 
-RUN <<EORUN
+RUN --mount=type=cache,id=dnf-alma10-$TARGETARCH$TARGETVARIANT,target=/var/cache/dnf,sharing=locked <<EORUN
 set -euxo pipefail
 
-dnf install -y \
+dnf --setopt=keepcache=True install -y \
     age \
     distrobox \
     firewalld \
@@ -37,8 +38,7 @@ dnf install -y \
     wireguard-tools \
     ;
 
-dnf clean all
-rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig /var/log/*
+rm -rf /var/lib/dnf /var/cache/ldconfig /var/log/*
 EORUN
 
 # Fingerprint authentication is not used, and fprintd-pam is not installed.
@@ -88,6 +88,8 @@ RUN bootc container lint --fatal-warnings --no-truncate
 #
 
 FROM base AS headless-no-clevis
+ARG TARGETARCH
+ARG TARGETVARIANT
 
 RUN systemctl set-default multi-user.target
 
@@ -99,16 +101,15 @@ EOF
 
 # Set up server-style networking
 
-RUN <<EORUN
+RUN --mount=type=cache,id=dnf-alma10-$TARGETARCH$TARGETVARIANT,target=/var/cache/dnf,sharing=locked <<EORUN
 set -euxo pipefail
 
-dnf install -y NetworkManager-config-server
+dnf --setopt=keepcache=True install -y NetworkManager-config-server
 
 # No NFS root or client mounts on headless hosts.
 dnf remove -y nfs-utils gssproxy
 
-dnf clean all
-rm -rf /var/{cache,lib}/dnf
+rm -rf /var/lib/dnf
 EORUN
 
 # Headless by default: no Bluetooth. Hosts that need it can re-enable it.
@@ -120,18 +121,17 @@ COPY headless-users/etc /etc
 
 # Install Apache with mod_md (for Let's Encrypt)
 
-RUN <<EORUN
+RUN --mount=type=cache,id=dnf-alma10-$TARGETARCH$TARGETVARIANT,target=/var/cache/dnf,sharing=locked <<EORUN
 set -euxo pipefail
 
-dnf install -y httpd mod_md
+dnf --setopt=keepcache=True install -y httpd mod_md
 rm -r /run/httpd
 systemctl enable httpd.service
 setsebool -P httpd_can_network_connect on
 mv /var/www /usr/share/www
 sed -i -e 's,/var/www,/usr/share/www,' /etc/httpd/conf/httpd.conf
 
-dnf clean all
-rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig
+rm -rf /var/lib/dnf /var/cache/ldconfig
 EORUN
 COPY httpd/usr/ /usr/
 COPY httpd/etc/ /etc/
@@ -147,13 +147,15 @@ RUN bootc container lint --fatal-warnings
 
 
 FROM headless-no-clevis AS headless
+ARG TARGETARCH
+ARG TARGETVARIANT
 
 # Install and enable Clevis
 
-RUN <<EORUN
+RUN --mount=type=cache,id=dnf-alma10-$TARGETARCH$TARGETVARIANT,target=/var/cache/dnf,sharing=locked <<EORUN
 set -euxo pipefail
 
-dnf install -y clevis-dracut clevis-luks clevis-systemd
+dnf --setopt=keepcache=True install -y clevis-dracut clevis-luks clevis-systemd
 
 mkdir -p /usr/lib/bootc/kargs.d
 echo 'kargs = ["rd.neednet=1"]' >> /usr/lib/bootc/kargs.d/99-clevis-pin-tang.toml
@@ -163,8 +165,7 @@ dracut -vf /usr/lib/modules/$kver/initramfs.img $kver
 # dracut-initramfs-restore does not know bootc's canonical initramfs path.
 ln -s initramfs.img /usr/lib/modules/$kver/initrd
 
-dnf clean all
-rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig /var/log/*
+rm -rf /var/lib/dnf /var/cache/ldconfig /var/log/*
 EORUN
 COPY clevis/etc /etc
 
@@ -277,6 +278,8 @@ RUN bootc container lint --fatal-warnings
 #
 
 FROM headless AS hickory
+ARG TARGETARCH
+ARG TARGETVARIANT
 
 COPY <<EOF /etc/hostname
 hickory.wthrd.com
@@ -300,12 +303,11 @@ EOF
 
 # Install hardware support.
 
-RUN <<EORUN
+RUN --mount=type=cache,id=dnf-alma10-$TARGETARCH$TARGETVARIANT,target=/var/cache/dnf,sharing=locked <<EORUN
 set -euxo pipefail
 
-dnf install -y iwlwifi-mvm-firmware wireless-regdb alsa-sof-firmware
-dnf clean all
-rm -rf /var/{cache,lib}/dnf /var/cache/ldconfig /var/log/*
+dnf --setopt=keepcache=True install -y iwlwifi-mvm-firmware wireless-regdb alsa-sof-firmware
+rm -rf /var/lib/dnf /var/cache/ldconfig /var/log/*
 EORUN
 
 # Laptop hardware: keep Bluetooth enabled (disabled by default in headless).
