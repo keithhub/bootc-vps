@@ -31,6 +31,7 @@ jobs:
         env:
           HOST_CONFIG: |
             {
+              "aspen": {},
               "dogwood": {},
               "elm": {},
               "hickory": {},
