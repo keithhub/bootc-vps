@@ -1,0 +1,12 @@
+#!/bin/bash
+
+set -euxo pipefail
+
+# The dummy cert, tmpfiles dirs and sscg temp file are first-boot artifacts;
+# leave them out of the shipped image.
+trap 'rm -f /etc/pki/tls/certs/localhost.crt /etc/pki/tls/private/localhost.key /tmp/dhparams.pem
+      rm -rf /var/cache/httpd /var/lib/httpd /var/log/httpd' EXIT
+
+systemd-tmpfiles --create /usr/lib/tmpfiles.d/httpd-var.conf
+/usr/libexec/httpd-ssl-gencerts
+httpd -t

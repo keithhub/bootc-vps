@@ -187,6 +187,7 @@ COPY sealed-credstore/targets/aspen/. /usr/lib/credstore.sealed/
 
 RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host aspen.wthrd.com
 
+RUN --mount=source=/httpd,target=/httpd /httpd/check-config
 RUN bootc container lint --fatal-warnings
 
 
@@ -206,6 +207,7 @@ COPY sealed-credstore/targets/dogwood/. /usr/lib/credstore.sealed/
 
 RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host dogwood.wthrd.com
 
+RUN --mount=source=/httpd,target=/httpd /httpd/check-config
 RUN bootc container lint --fatal-warnings
 
 
@@ -228,6 +230,7 @@ RUN --mount=source=/httpd,target=/httpd,ro /httpd/configure-for-host elm.wthrd.c
 COPY kanidm/etc/ /etc/
 COPY kanidm/usr/ /usr/
 
+RUN --mount=source=/httpd,target=/httpd /httpd/check-config
 RUN bootc container lint --fatal-warnings
 
 
@@ -247,6 +250,7 @@ COPY sealed-credstore/targets/plum/. /usr/lib/credstore.sealed/
 
 RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host plum.wthrd.com
 
+RUN --mount=source=/httpd,target=/httpd /httpd/check-config
 RUN bootc container lint --fatal-warnings
 
 
@@ -264,6 +268,7 @@ COPY sealed-credstore/targets/tan/. /usr/lib/credstore.sealed/
 
 RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host tan.wthrd.com
 
+RUN --mount=source=/httpd,target=/httpd /httpd/check-config
 RUN bootc container lint --fatal-warnings
 
 
@@ -317,4 +322,5 @@ COPY sealed-credstore/targets/hickory/. /usr/lib/credstore.sealed/
 
 RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host hickory.wthrd.com
 
+RUN --mount=source=/httpd,target=/httpd /httpd/check-config
 RUN bootc container lint --fatal-warnings
