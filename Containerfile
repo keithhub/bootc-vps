@@ -230,6 +230,8 @@ RUN --mount=source=/httpd,target=/httpd,ro /httpd/configure-for-host elm.wthrd.c
 
 COPY kanidm/etc/ /etc/
 COPY kanidm/usr/ /usr/
+COPY ntfy/etc/ /etc/
+COPY ntfy/usr/ /usr/
 
 RUN --mount=source=/httpd,target=/httpd /httpd/check-config
 RUN bootc container lint --fatal-warnings

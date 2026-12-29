@@ -1,0 +1,10 @@
+base-url: "https://ntfy.wthrd.com"
+listen-http: "0.0.0.0:2586"
+behind-proxy: true
+cache-file: "/var/lib/ntfy/cache.db"
+auth-file: "/var/lib/ntfy/user.db"
+auth-default-access: "deny-all"
+auth-access:
+  - "*:anon-*:write-only"
+enable-login: true
+enable-signup: false
