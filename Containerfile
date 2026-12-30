@@ -28,7 +28,6 @@ RUN --mount=type=cache,id=dnf-alma10-$TARGETARCH$TARGETVARIANT,target=/var/cache
 set -euxo pipefail
 
 dnf --setopt=keepcache=True install -y \
-    age \
     distrobox \
     firewalld \
     git-core \
@@ -51,10 +50,6 @@ RUN sed -E -i -e 's/^((shadow|gshadow):\s+files)$/\1 systemd/' \
     /usr/share/authselect/*/*/nsswitch.conf \
     /etc/authselect/nsswitch.conf
 COPY userdb/etc /etc
-
-# Install sealed credstore (which requires age)
-
-COPY sealed-credstore/usr /usr
 
 # Install Linode DNS updater
 
@@ -184,8 +179,6 @@ EOF
 
 COPY --chmod=600 network/aspen-*.nmconnection /etc/NetworkManager/system-connections/
 
-COPY sealed-credstore/targets/aspen/. /usr/lib/credstore.sealed/
-
 RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host aspen.wthrd.com
 
 RUN --mount=source=/httpd,target=/httpd /httpd/check-config
@@ -204,8 +197,6 @@ EOF
 
 COPY --chmod=600 network/dogwood-*.nmconnection /etc/NetworkManager/system-connections/
 
-COPY sealed-credstore/targets/dogwood/. /usr/lib/credstore.sealed/
-
 RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host dogwood.wthrd.com
 
 RUN --mount=source=/httpd,target=/httpd /httpd/check-config
@@ -223,8 +214,6 @@ elm.wthrd.com
 EOF
 
 COPY --chmod=600 network/elm-*.nmconnection /etc/NetworkManager/system-connections/
-
-COPY sealed-credstore/targets/elm/. /usr/lib/credstore.sealed/
 
 RUN --mount=source=/httpd,target=/httpd,ro /httpd/configure-for-host elm.wthrd.com
 
@@ -249,8 +238,6 @@ EOF
 
 COPY --chmod=600 network/plum-*.nmconnection /etc/NetworkManager/system-connections/
 
-COPY sealed-credstore/targets/plum/. /usr/lib/credstore.sealed/
-
 RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host plum.wthrd.com
 
 RUN --mount=source=/httpd,target=/httpd /httpd/check-config
@@ -266,8 +253,6 @@ FROM headless AS tan
 COPY <<EOF /etc/hostname
 tan.wthrd.com
 EOF
-
-COPY sealed-credstore/targets/tan/. /usr/lib/credstore.sealed/
 
 RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host tan.wthrd.com
 
@@ -321,8 +306,6 @@ RUN systemctl enable bluetooth.service && chmod 0555 /etc/bluetooth
 RUN echo 'IRQBALANCE_ARGS="--banmod=nvme"' >> /etc/sysconfig/irqbalance
 
 COPY --chmod=600 network/hickory-eno1.nmconnection /etc/NetworkManager/system-connections/
-
-COPY sealed-credstore/targets/hickory/. /usr/lib/credstore.sealed/
 
 RUN --mount=source=/httpd,target=/httpd /httpd/configure-for-host hickory.wthrd.com
 
