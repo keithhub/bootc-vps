@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ImportCredential=linode-dns-updater.*
+ImportCredential=LINODE_DNS_UPDATER_*
 ExecStart=/usr/libexec/update-linode-dns
 DynamicUser=yes
 NoNewPrivileges=true
