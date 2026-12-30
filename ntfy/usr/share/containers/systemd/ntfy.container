@@ -7,6 +7,9 @@ ContainerName=ntfy
 User=802
 Group=802
 Volume=/var/lib/ntfy:/var/lib/ntfy:Z
+# The host's config is bind-mounted over the image's default config file.
+Volume=/etc/ntfy/server.yml:/etc/ntfy/server.yml:ro,Z
+Exec=serve
 PublishPort=127.0.0.1:2586:2586
 ReadOnly=true
 ReadOnlyTmpfs=true
