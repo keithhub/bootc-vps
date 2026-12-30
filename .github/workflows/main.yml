@@ -71,8 +71,35 @@ jobs:
           echo "$matrix" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
 
+  check-scripts:
+    name: Check Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install ShellCheck
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz | tar -xJ --strip-components=1 -C "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/shellcheck" --version
+
+      - name: Run ShellCheck
+        run: |
+          shellcheck \
+            credstore/deploy \
+            credstore/test \
+            httpd/configure-for-host \
+            linode-dns-updater/usr/libexec/update-linode-dns \
+            linode-dns-updater/usr/lib/NetworkManager/dispatcher.d/99-update-linode-dns
+
+      - name: Test credential deployment
+        run: ./credstore/test
+
   build-base-image:
     name: Build Base Images
+    needs: check-scripts
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
