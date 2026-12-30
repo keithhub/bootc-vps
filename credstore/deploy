@@ -1,0 +1,121 @@
+#!/bin/bash
+
+set -euo pipefail
+umask 077
+
+readonly CRED_DIR="/etc/credstore.encrypted"
+readonly MANAGED_PREFIX="LINODE_DNS_UPDATER_"
+
+log() { printf '[credstore] %s\n' "$*" >&2; }
+die() { log "ERROR: $*"; exit 1; }
+
+check_only=0
+if [[ "${1:-}" == "--check" ]]; then
+    check_only=1
+    shift
+fi
+(($# == 1)) || { printf 'Usage: %s [--check] HOST\n' "$0" >&2; exit 2; }
+host=$1
+
+script_dir=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
+repo_root=$(dirname -- "$script_dir")
+mapfile -t entries < <(awk -v h="$host" '$1 == h { print }' "$script_dir/hosts")
+((${#entries[@]} == 1)) || die "Host '$host' must appear exactly once in $script_dir/hosts"
+read -r -a fields <<< "${entries[0]}"
+((${#fields[@]} == 2)) || die "Invalid host map entry for $host"
+target=${fields[1]}
+
+command -v fnox >/dev/null || die "fnox not found"
+command -v jq >/dev/null || die "jq not found"
+
+# An empty environment prevents undeclared secrets from falling back to the
+# operator's shell. The age identity is read from fnox's default file location.
+json=$(env -i HOME="$HOME" PATH="$PATH" \
+    fnox --config "$repo_root/fnox.toml" --no-daemon --no-defaults \
+    -P "$host" env --json)
+mapfile -t names < <(jq -r '.set | keys[]' <<<"$json")
+((${#names[@]})) || die "No credentials defined for $host"
+
+for name in "${names[@]}"; do
+    [[ "$name" =~ ^[A-Z][A-Z0-9_]*$ ]] || die "Invalid credential name: $name"
+done
+
+if ((check_only)); then
+    log "$host: resolved ${#names[@]} credentials: ${names[*]}"
+    exit 0
+fi
+
+ssh_opts=(-T -o BatchMode=yes -o ConnectTimeout=15)
+remote_ssh() {
+    ssh "${ssh_opts[@]}" -- "$target" "$@"
+}
+
+sudo_password=""
+remote_sudo() {
+    if [[ -n "$sudo_password" ]]; then
+        {
+            printf '%s\n' "$sudo_password"
+            cat
+        } | remote_ssh "sudo -kS -p '' $*"
+    else
+        remote_ssh "sudo -n $*"
+    fi
+}
+
+stage=""
+cleanup() {
+    local rc=$?
+    [[ -n "$stage" ]] && remote_sudo "rm -rf -- '$stage'" </dev/null >/dev/null 2>&1 || true
+    sudo_password=""
+    trap - EXIT
+    exit "$rc"
+}
+trap cleanup EXIT
+
+if ! remote_ssh "sudo -n true" </dev/null >/dev/null 2>&1; then
+    read -rsp "sudo password for $target: " sudo_password || die "Could not read sudo password"
+    printf '\n' >&2
+    [[ -n "$sudo_password" ]] || die "Empty sudo password"
+fi
+
+remote_sudo "install -d -o root -g root -m 0700 '$CRED_DIR'" </dev/null
+stage=$(remote_sudo "mktemp -d '$CRED_DIR/.deploy.XXXXXX'" </dev/null)
+[[ "$stage" == "$CRED_DIR"/.deploy.* ]] || die "Unexpected staging path: $stage"
+
+for name in "${names[@]}"; do
+    log "Staging $name on $target"
+    jq -j --arg key "$name" '.set[$key]' <<<"$json" |
+        remote_sudo "systemd-creds encrypt --with-key=host --name='$name' - '$stage/$name'"
+done
+
+# Single-quoted variables in the generated script expand in the remote shell.
+# shellcheck disable=SC2016
+remote_script=$(
+    {
+        printf 'set -eu\n'
+        printf 'for file in %s/*; do\n' "$stage"
+        printf '  systemd-creds decrypt "$file" /dev/null\n'
+        printf '  chown root:root "$file"\n'
+        printf '  chmod 0600 "$file"\n'
+        printf 'done\n'
+        printf 'for name in %s; do\n' "${names[*]}"
+        printf '  mv -f "%s/$name" "%s/$name"\n' "$stage" "$CRED_DIR"
+        printf 'done\n'
+        printf 'for file in %s/%s*; do\n' "$CRED_DIR" "$MANAGED_PREFIX"
+        printf '  test -e "$file" || continue\n'
+        printf '  name=${file##*/}\n'
+        printf '  case " %s " in\n' "${names[*]}"
+        printf '    *" $name "*) ;;\n'
+        printf '    *) rm -f "$file" ;;\n'
+        printf '  esac\n'
+        printf 'done\n'
+        printf 'rmdir %s\n' "$stage"
+    }
+)
+
+log "Installing credentials on $target"
+printf '%s\n' "$remote_script" | remote_sudo "sh -s"
+stage=""
+sudo_password=""
+trap - EXIT
+log "Deployed ${#names[@]} credentials to $target"

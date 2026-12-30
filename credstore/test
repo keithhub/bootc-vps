@@ -1,0 +1,187 @@
+#!/bin/bash
+
+set -euo pipefail
+
+script_dir=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+mkdir -p "$tmp/bin" "$tmp/root"
+cp "$script_dir/deploy" "$script_dir/hosts" "$tmp/"
+printf 'empty empty.wthrd.com\n' >> "$tmp/hosts"
+
+cat >"$tmp/bin/fnox" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+# deploy invokes fnox with an empty environment except HOME and PATH.
+[[ -z "${LINODE_DNS_UPDATER_TOKEN:-}" ]] || exit 1
+while (($#)); do
+    if [[ "$1" == "-P" ]]; then profile=$2; shift 2; else shift; fi
+done
+case "$profile" in
+    dogwood)
+        jq -n '{set: {
+            LINODE_DNS_UPDATER_TOKEN: "secret-token",
+            LINODE_DNS_UPDATER_DOMAIN_ID: "100",
+            LINODE_DNS_UPDATER_A_RECORD_ID: "200",
+            LINODE_DNS_UPDATER_AAAA_RECORD_ID: "300",
+            EXTRA_TEST_CREDENTIAL: "extra"
+        }}'
+        ;;
+    tan)
+        jq -n '{set: {
+            LINODE_DNS_UPDATER_TOKEN: "new-token",
+            LINODE_DNS_UPDATER_AAAA_RECORD_ID: "301"
+        }}'
+        ;;
+    empty) printf '{"set":{}}\n' ;;
+    *) exit 1 ;;
+esac
+EOF
+
+cat >"$tmp/bin/systemd-creds" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+[[ "${1:-}" == decrypt ]] || exit 1
+[[ $(head -c 4 "$2") == "ENC:" ]]
+EOF
+
+cat >"$tmp/bin/chown" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+
+cat >"$tmp/bin/ssh" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+
+while (($#)); do
+    case "$1" in
+        -o) shift 2 ;;
+        --) shift; break ;;
+        -*) shift ;;
+        *) break ;;
+    esac
+done
+shift # target
+cmd=$*
+root=${FAKE_ROOT:?}
+real_dir="$root/etc/credstore.encrypted"
+fake_bin=$(dirname -- "$0")
+
+if [[ "$cmd" == "sudo -n true" ]]; then
+    [[ "${FAKE_PASSWORDLESS:-1}" == "1" ]]
+    exit $?
+fi
+
+if [[ "$cmd" == sudo\ -kS* ]]; then
+    IFS= read -r password
+    [[ "$password" == "test-password" ]] || exit 1
+    cmd=${cmd/sudo -kS -p \'\'/sudo -n}
+fi
+
+rewrite() {
+    printf '%s' "$1" | sed "s#/etc/credstore.encrypted#$real_dir#g"
+}
+
+if [[ "$cmd" == *"install -d"* ]]; then
+    mkdir -p "$real_dir"
+    chmod 0700 "$real_dir"
+    exit 0
+fi
+
+if [[ "$cmd" == *"mktemp -d"* ]]; then
+    template=$(printf '%s\n' "$cmd" | sed -n "s#.*mktemp -d '\\([^']*\\)'.*#\\1#p")
+    mkdir -p "$real_dir"
+    stage=$(mktemp -d "$(rewrite "$template")")
+    chmod 0700 "$real_dir" "$stage"
+    printf '/etc/credstore.encrypted/%s\n' "${stage##*/}"
+    exit 0
+fi
+
+if [[ "$cmd" == *"systemd-creds encrypt"* ]]; then
+    dest=$(printf '%s\n' "$cmd" | sed -n "s#.* - '\\([^']*\\)'.*#\\1#p")
+    [[ -n "$dest" ]] || exit 1
+    dest=$(rewrite "$dest")
+    plain=$(mktemp)
+    cat >"$plain"
+    { printf 'ENC:'; cat "$plain"; } >"$dest"
+    rm -f "$plain"
+    chmod 0600 "$dest"
+    exit 0
+fi
+
+if [[ "$cmd" == *"rm -rf --"* ]]; then
+    path=$(printf '%s\n' "$cmd" | sed -n "s#.*rm -rf -- '\\([^']*\\)'.*#\\1#p")
+    [[ -n "$path" ]] || exit 1
+    rm -rf "$(rewrite "$path")"
+    exit 0
+fi
+
+if [[ "$cmd" == "sudo -n sh -s" ]]; then
+    script=$(rewrite "$(cat)")
+    printf '%s\n' "$script" >"$root/commit.sh"
+    PATH="$fake_bin:$PATH" sh "$root/commit.sh"
+    exit 0
+fi
+
+echo "unexpected ssh command: $cmd" >&2
+exit 1
+EOF
+
+chmod +x "$tmp/bin/"*
+
+run_deploy() {
+    env -i \
+        PATH="$tmp/bin:/usr/bin:/bin" \
+        FAKE_ROOT="$tmp/root" \
+        HOME="$tmp" \
+        LINODE_DNS_UPDATER_TOKEN=ambient-must-not-leak \
+        FAKE_PASSWORDLESS="${FAKE_PASSWORDLESS:-1}" \
+        "$tmp/deploy" "$@"
+}
+
+cred_dir="$tmp/root/etc/credstore.encrypted"
+printf 'old' > "$tmp/old-credential"
+mkdir -p "$cred_dir"
+cp "$tmp/old-credential" "$cred_dir/linode-dns-updater.token"
+cp "$tmp/old-credential" "$cred_dir/LINODE_DNS_UPDATER_STALE"
+
+out=$(run_deploy dogwood 2>&1)
+[[ "$out" != *secret-token* ]]
+[[ "$out" != *ambient-must-not-leak* ]]
+[[ $(cat "$cred_dir/LINODE_DNS_UPDATER_TOKEN") == "ENC:secret-token" ]]
+[[ $(cat "$cred_dir/LINODE_DNS_UPDATER_DOMAIN_ID") == "ENC:100" ]]
+[[ $(cat "$cred_dir/LINODE_DNS_UPDATER_A_RECORD_ID") == "ENC:200" ]]
+[[ $(cat "$cred_dir/LINODE_DNS_UPDATER_AAAA_RECORD_ID") == "ENC:300" ]]
+[[ $(cat "$cred_dir/EXTRA_TEST_CREDENTIAL") == "ENC:extra" ]]
+[[ $(stat -c %a "$cred_dir") == "700" ]]
+[[ $(stat -c %a "$cred_dir/LINODE_DNS_UPDATER_TOKEN") == "600" ]]
+
+FAKE_PASSWORDLESS=0 run_deploy tan >/dev/null 2>&1 <<< 'test-password'
+[[ $(cat "$cred_dir/LINODE_DNS_UPDATER_TOKEN") == "ENC:new-token" ]]
+[[ $(cat "$cred_dir/LINODE_DNS_UPDATER_AAAA_RECORD_ID") == "ENC:301" ]]
+[[ ! -e "$cred_dir/LINODE_DNS_UPDATER_A_RECORD_ID" ]]
+[[ ! -e "$cred_dir/LINODE_DNS_UPDATER_STALE" ]]
+[[ -e "$cred_dir/EXTRA_TEST_CREDENTIAL" ]]
+[[ -e "$cred_dir/linode-dns-updater.token" ]]
+
+before=$(cat "$cred_dir/LINODE_DNS_UPDATER_TOKEN")
+if FAKE_PASSWORDLESS=0 run_deploy tan >/dev/null 2>&1 <<< 'wrong-password'; then
+    echo "FAIL: wrong sudo password accepted" >&2
+    exit 1
+fi
+[[ $(cat "$cred_dir/LINODE_DNS_UPDATER_TOKEN") == "$before" ]]
+
+if run_deploy empty >/dev/null 2>&1; then
+    echo "FAIL: empty profile accepted" >&2
+    exit 1
+fi
+if run_deploy unknown >/dev/null 2>&1; then
+    echo "FAIL: unknown host accepted" >&2
+    exit 1
+fi
+
+run_deploy --check dogwood >/dev/null
+
+echo "credstore deploy tests passed"

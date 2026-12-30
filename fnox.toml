@@ -1,0 +1,27 @@
+#:schema https://fnox.jdx.dev/schema.json
+root = true
+if_missing = "error"
+env = "exec"
+
+[providers.age]
+type = "age"
+# Add the operator's age public recipient before setting credentials.
+recipients = []
+
+# Every secret in a host profile is deployed as a systemd credential with the
+# same name. Use UPPER_CASE names. For example:
+#
+# LINODE_DNS_UPDATER_TOKEN   (age-encrypted)
+# LINODE_DNS_UPDATER_DOMAIN  (plaintext default)
+# LINODE_DNS_UPDATER_A       (plaintext default; omit if unused)
+# LINODE_DNS_UPDATER_AAAA    (plaintext default; omit if unused)
+
+[profiles.dogwood.secrets]
+
+[profiles.elm.secrets]
+
+[profiles.hickory.secrets]
+
+[profiles.plum.secrets]
+
+[profiles.tan.secrets]
