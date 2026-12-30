@@ -21,9 +21,9 @@ update_record() {
     local record_type=$3
 
     if [[ -n "$ip_address" ]]; then
-        curl -s -X PUT \
+        printf '%s\n' "$HEADERS" | curl -s -X PUT \
             -H "Content-Type: application/json" \
-            -H "$HEADERS" \
+            -H @- \
             -d "{\"target\": \"$ip_address\"}" \
             "${API_BASE}/${record_id}" > /dev/null
         echo "Updated $record_type record to $ip_address"
