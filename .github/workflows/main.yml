@@ -42,14 +42,26 @@ jobs:
           IMAGE_OWNER_LOWER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
           REPO_NAME_LOWER=$(echo "${{ github.event.repository.name }}" | tr '[:upper:]' '[:lower:]')
 
+          CHANNEL=""
+          case "$GITHUB_REF" in
+            refs/heads/main) CHANNEL="latest" ;;
+            refs/heads/next) CHANNEL="next" ;;
+          esac
+
           matrix=$(jq -n --argjson config "$HOST_CONFIG" \
                           --arg owner "$IMAGE_OWNER_LOWER" \
                           --arg repo "$REPO_NAME_LOWER" \
                           --arg sha "${{ github.sha }}" \
+                          --arg channel "$CHANNEL" \
                           '{"include": [
                              $config | to_entries[] | {
                                host: .key,
-                               tags: "ghcr.io/\($owner)/\($repo)-\(.key):latest,ghcr.io/\($owner)/\($repo)-\(.key):\($sha)",
+                               tags: ([
+                                 if $channel == "" then empty
+                                 else "ghcr.io/\($owner)/\($repo)-\(.key):\($channel)"
+                                 end,
+                                 "ghcr.io/\($owner)/\($repo)-\(.key):\($sha)"
+                               ] | join(",")),
                                platform: (.value.platform // "linux/amd64"),
                              }
                            ]}')
