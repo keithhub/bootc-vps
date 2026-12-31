@@ -138,6 +138,19 @@ find /etc/firewalld -name '*.old' -delete
 rm -rf /var/log/*
 EORUN
 
+# Install Rex. The packaged services stay disabled until a server mode is chosen.
+COPY rex/etc/ /etc/
+COPY rex/usr/ /usr/
+RUN --mount=type=cache,id=dnf-alma10-$TARGETARCH$TARGETVARIANT,target=/var/cache/dnf,sharing=locked <<EORUN
+set -euxo pipefail
+
+systemd-sysusers /usr/lib/sysusers.d/rex.conf
+rpm --import https://pkgs.superlogical.com/rex/keys/rex.asc
+dnf --setopt=keepcache=True install -y rex
+
+rm -rf /var/lib/dnf /var/cache/ldconfig /var/log/dnf.librepo.log /var/log/dnf.log /var/log/dnf.rpm.log /var/log/hawkey.log
+EORUN
+
 RUN bootc container lint --fatal-warnings
 
 
